@@ -57,6 +57,40 @@ function rowToBar(row: Record<string, unknown>): Bar {
   };
 }
 
+export interface NewBarInput {
+  id: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  phone: string;
+  hours: string;
+  description: string;
+  area: string;
+  is_solo_friendly: boolean;
+}
+
+export async function registerBar(input: NewBarInput): Promise<void> {
+  const { error } = await db()
+    .from("bars")
+    .insert({
+      id: input.id,
+      name: input.name,
+      address: input.address,
+      lat: input.lat,
+      lng: input.lng,
+      phone: input.phone,
+      hours: input.hours,
+      description: input.description,
+      area: input.area,
+      is_solo_friendly: input.is_solo_friendly,
+      base_male_count: 0,
+      base_female_count: 0,
+      is_open_now: true,
+    });
+  if (error) throw error;
+}
+
 /* ---------- Bar stats ---------- */
 
 export async function fetchBarStats(bar: Bar): Promise<BarStats> {

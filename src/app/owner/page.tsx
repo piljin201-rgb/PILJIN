@@ -71,6 +71,14 @@ export default function OwnerDashboard() {
         </section>
 
         <Link
+          href="/owner/register"
+          className="block rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 hover:bg-amber-500/20"
+        >
+          <p className="text-sm font-semibold text-amber-300">+ 새 가게 등록</p>
+          <p className="mt-1 text-xs text-neutral-300">내 가게를 혼술바에 등록하기</p>
+        </Link>
+
+        <Link
           href="/owner/coupons"
           className="block rounded-2xl border border-neutral-800 bg-neutral-900 p-4 hover:bg-neutral-800/60"
         >

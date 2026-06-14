@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useMyCoupons, usePointBalance } from "@/lib/hooks";
 import { useNickname } from "@/lib/store";
+import { signOut, useUser } from "@/lib/auth";
 import {
   getNotifPermission,
   NotifPermission,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/notifications";
 
 export default function ProfilePage() {
+  const { user } = useUser();
   const [nickname, setNickname] = useNickname();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(nickname);
@@ -44,6 +46,27 @@ export default function ProfilePage() {
       </header>
 
       <main className="mx-auto max-w-md space-y-4 p-4">
+        {user ? (
+          <section className="rounded-2xl border border-emerald-400/40 bg-emerald-500/10 p-4">
+            <p className="text-xs text-emerald-300">로그인됨</p>
+            <p className="mt-1 text-base font-semibold">{user.displayName ?? user.email}</p>
+            <button
+              onClick={signOut}
+              className="mt-2 text-xs text-red-400"
+            >
+              로그아웃
+            </button>
+          </section>
+        ) : (
+          <Link
+            href="/auth/login"
+            className="block rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 hover:bg-amber-500/20"
+          >
+            <p className="text-sm font-semibold text-amber-300">로그인 / 회원가입</p>
+            <p className="mt-1 text-xs text-neutral-300">계정에 데이터를 안전하게 저장하세요</p>
+          </Link>
+        )}
+
         <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
           <p className="text-xs text-neutral-400">닉네임</p>
           {editing ? (
