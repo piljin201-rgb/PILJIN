@@ -5,14 +5,24 @@ import { useState } from "react";
 import GenderRatioBar from "@/components/GenderRatioBar";
 import CongestionBadge from "@/components/CongestionBadge";
 import { mockBars } from "@/lib/mockData";
-import { getBarStats, useStoreVersion } from "@/lib/store";
+import { useBars, useBarStats } from "@/lib/hooks";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
 export default function OwnerDashboard() {
-  useStoreVersion();
-  const [selectedBarId, setSelectedBarId] = useState(mockBars[0].id);
-  const bar = mockBars.find((b) => b.id === selectedBarId)!;
-  const stats = getBarStats(bar.id);
-  const total = stats.maleCount + stats.femaleCount;
+  const { bars: dbBars } = useBars();
+  const bars = isSupabaseConfigured ? dbBars : mockBars;
+  const [selectedBarId, setSelectedBarId] = useState<string>("");
+  const selectedBar = bars.find((b) => b.id === (selectedBarId || bars[0]?.id)) ?? null;
+  const stats = useBarStats(selectedBar);
+  const total = stats ? stats.maleCount + stats.femaleCount : 0;
+
+  if (!selectedBar) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center text-sm text-neutral-400">
+        불러오는 중...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[100dvh] bg-neutral-950 pb-20 text-white">
@@ -25,11 +35,11 @@ export default function OwnerDashboard() {
         <section>
           <p className="mb-2 text-xs text-neutral-400">관리 중인 바</p>
           <select
-            value={selectedBarId}
+            value={selectedBar.id}
             onChange={(e) => setSelectedBarId(e.target.value)}
             className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
           >
-            {mockBars.map((b) => (
+            {bars.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name} ({b.area})
               </option>
@@ -39,13 +49,19 @@ export default function OwnerDashboard() {
 
         <section className="grid grid-cols-2 gap-3">
           <Metric label="오늘 체크인" value={`${total}명`} />
-          <Metric label="혼잡도" value={<CongestionBadge level={stats.congestion} />} />
+          <Metric
+            label="혼잡도"
+            value={stats ? <CongestionBadge level={stats.congestion} /> : "—"}
+          />
         </section>
 
         <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
           <h2 className="text-sm font-semibold">남녀 비율</h2>
           <div className="mt-3">
-            <GenderRatioBar maleCount={stats.maleCount} femaleCount={stats.femaleCount} />
+            <GenderRatioBar
+              maleCount={stats?.maleCount ?? selectedBar.baseMaleCount}
+              femaleCount={stats?.femaleCount ?? selectedBar.baseFemaleCount}
+            />
           </div>
         </section>
 
@@ -84,8 +100,8 @@ function ActionCard({ title, description }: { title: string; description: string
   return (
     <button
       type="button"
-      onClick={() => alert("Phase 3에서 실제 동작합니다.")}
-      className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4 text-left hover:bg-neutral-800/60"
+      onClick={() => alert("이 기능은 추후 활성화됩니다.")}
+      className="w-full rounded-2xl border border-neutral-800 bg-neutral-900 p-4 text-left hover:bg-neutral-800/60"
     >
       <p className="text-sm font-semibold">{title}</p>
       <p className="mt-1 text-xs text-neutral-400">{description}</p>

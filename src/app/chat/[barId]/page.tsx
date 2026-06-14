@@ -4,16 +4,27 @@ import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { mockBars } from "@/lib/mockData";
-import { getMessages, sendMessage, useNickname, useStoreVersion } from "@/lib/store";
+import { fetchBars } from "@/lib/db";
+import { useMessages, useSendMessage } from "@/lib/hooks";
+import { useNickname } from "@/lib/store";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { sendLocalNotification } from "@/lib/notifications";
+import { Bar } from "@/lib/types";
 
 export default function ChatRoomPage() {
   const params = useParams<{ barId: string }>();
-  const bar = mockBars.find((b) => b.id === params.barId);
-  if (!bar) notFound();
+  const [bar, setBar] = useState<Bar | null>(null);
 
-  useStoreVersion();
-  const messages = getMessages(bar.id);
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setBar(mockBars.find((b) => b.id === params.barId) ?? null);
+      return;
+    }
+    fetchBars().then((bars) => setBar(bars.find((b) => b.id === params.barId) ?? null));
+  }, [params.barId]);
+
+  const messages = useMessages(bar?.id ?? null);
+  const sendMessage = useSendMessage();
   const [nickname] = useNickname();
   const [text, setText] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -25,23 +36,36 @@ export default function ChatRoomPage() {
   const lastMessage = messages[messages.length - 1];
   const lastSeenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!lastMessage) return;
+    if (!lastMessage || !bar) return;
     if (lastSeenRef.current === null) {
       lastSeenRef.current = lastMessage.id;
       return;
     }
-    if (lastSeenRef.current !== lastMessage.id && lastMessage.nickname !== nickname && document.hidden) {
+    if (
+      lastSeenRef.current !== lastMessage.id &&
+      lastMessage.nickname !== nickname &&
+      document.hidden
+    ) {
       sendLocalNotification(`${bar.name} 채팅방`, `${lastMessage.nickname}: ${lastMessage.content}`);
     }
     lastSeenRef.current = lastMessage.id;
-  }, [lastMessage, nickname, bar.name]);
+  }, [lastMessage, nickname, bar]);
 
-  const onSend = (e: React.FormEvent) => {
+  const onSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim()) return;
-    sendMessage(bar.id, nickname, text.trim());
+    if (!bar || !text.trim()) return;
+    await sendMessage(bar.id, nickname, text.trim());
     setText("");
   };
+
+  if (bar === null) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center text-sm text-neutral-400">
+        불러오는 중...
+      </div>
+    );
+  }
+  if (!bar) notFound();
 
   return (
     <div className="flex h-[100dvh] flex-col bg-neutral-950 text-white">

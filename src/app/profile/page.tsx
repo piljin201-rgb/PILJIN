@@ -2,12 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import {
-  getMyCoupons,
-  getPointBalance,
-  useNickname,
-  useStoreVersion,
-} from "@/lib/store";
+import { useMyCoupons, usePointBalance } from "@/lib/hooks";
+import { useNickname } from "@/lib/store";
 import {
   getNotifPermission,
   NotifPermission,
@@ -16,12 +12,11 @@ import {
 } from "@/lib/notifications";
 
 export default function ProfilePage() {
-  useStoreVersion();
   const [nickname, setNickname] = useNickname();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(nickname);
-  const balance = getPointBalance();
-  const myCoupons = getMyCoupons();
+  const balance = usePointBalance();
+  const myCoupons = useMyCoupons();
   const activeCoupons = myCoupons.filter((c) => !c.usedAt).length;
 
   const [perm, setPerm] = useState<NotifPermission>("unsupported");

@@ -1,18 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { Bar } from "@/lib/types";
-import { getBarStats } from "@/lib/store";
+import { Bar, BarStats } from "@/lib/types";
 import GenderRatioBar from "./GenderRatioBar";
 import CongestionBadge from "./CongestionBadge";
 
 interface Props {
   bar: Bar;
+  stats: BarStats | null;
   onClose: () => void;
 }
 
-export default function BarCard({ bar, onClose }: Props) {
-  const stats = getBarStats(bar.id);
+export default function BarCard({ bar, stats, onClose }: Props) {
+  const maleCount = stats?.maleCount ?? bar.baseMaleCount;
+  const femaleCount = stats?.femaleCount ?? bar.baseFemaleCount;
 
   return (
     <div className="fixed inset-x-0 bottom-16 z-40 mx-auto max-w-md px-3">
@@ -44,11 +45,11 @@ export default function BarCard({ bar, onClose }: Props) {
           <span className={`text-xs ${bar.isOpenNow ? "text-emerald-400" : "text-neutral-500"}`}>
             {bar.isOpenNow ? "영업중" : "영업종료"} · {bar.hours}
           </span>
-          <CongestionBadge level={stats.congestion} />
+          {stats && <CongestionBadge level={stats.congestion} />}
         </div>
 
         <div className="mt-3">
-          <GenderRatioBar maleCount={stats.maleCount} femaleCount={stats.femaleCount} />
+          <GenderRatioBar maleCount={maleCount} femaleCount={femaleCount} />
         </div>
 
         <Link

@@ -1,26 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { mockBars } from "@/lib/mockData";
+import { fetchBars } from "@/lib/db";
 import {
-  getCoupons,
-  getMyCoupons,
-  getPointBalance,
-  markCouponUsed,
-  redeemCoupon,
-  useStoreVersion,
-} from "@/lib/store";
+  useCoupons,
+  useMarkCouponUsed,
+  useMyCoupons,
+  usePointBalance,
+  useRedeemCoupon,
+} from "@/lib/hooks";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { Bar } from "@/lib/types";
 
 export default function MyCouponsPage() {
-  useStoreVersion();
-  const balance = getPointBalance();
-  const allCoupons = getCoupons();
-  const myCoupons = getMyCoupons();
+  const balance = usePointBalance();
+  const allCoupons = useCoupons();
+  const myCoupons = useMyCoupons();
+  const redeemCoupon = useRedeemCoupon();
+  const markCouponUsed = useMarkCouponUsed();
   const [flash, setFlash] = useState<string | null>(null);
 
-  const onRedeem = (couponId: string) => {
-    const result = redeemCoupon(couponId);
+  const [bars, setBars] = useState<Bar[]>(mockBars);
+  useEffect(() => {
+    if (isSupabaseConfigured) fetchBars().then(setBars);
+  }, []);
+
+  const onRedeem = async (couponId: string) => {
+    const result = await redeemCoupon(couponId);
     if (result.ok) {
       setFlash(`교환 완료! 사용 코드: ${result.code}`);
     } else if (result.reason === "insufficient_points") {
@@ -60,7 +68,7 @@ export default function MyCouponsPage() {
             <ul className="space-y-2">
               {myCoupons.map((mc) => {
                 const coupon = allCoupons.find((c) => c.id === mc.couponId);
-                const bar = mockBars.find((b) => b.id === mc.barId);
+                const bar = bars.find((b) => b.id === mc.barId);
                 return (
                   <li
                     key={mc.id}
@@ -103,7 +111,7 @@ export default function MyCouponsPage() {
           ) : (
             <ul className="space-y-2">
               {allCoupons.map((c) => {
-                const bar = mockBars.find((b) => b.id === c.barId);
+                const bar = bars.find((b) => b.id === c.barId);
                 const canAfford = balance >= c.pointCost;
                 return (
                   <li

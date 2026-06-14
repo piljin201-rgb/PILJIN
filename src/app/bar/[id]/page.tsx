@@ -2,33 +2,43 @@
 
 import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import GenderRatioBar from "@/components/GenderRatioBar";
 import CongestionBadge from "@/components/CongestionBadge";
 import { mockBars } from "@/lib/mockData";
+import { fetchBars } from "@/lib/db";
 import {
-  addCheckIn,
-  addReview,
-  getBarStats,
-  getReviews,
-  useNickname,
-  useStoreVersion,
-} from "@/lib/store";
-import { Gender } from "@/lib/types";
+  useAddReview,
+  useBarStats,
+  useCheckIn,
+  useReviews,
+} from "@/lib/hooks";
+import { useNickname } from "@/lib/store";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { Bar, Gender } from "@/lib/types";
 
 export default function BarDetailPage() {
   const params = useParams<{ id: string }>();
-  const bar = mockBars.find((b) => b.id === params.id);
-  if (!bar) notFound();
 
-  useStoreVersion();
-  const stats = getBarStats(bar.id);
-  const reviews = getReviews(bar.id);
+  const [bar, setBar] = useState<Bar | null>(null);
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setBar(mockBars.find((b) => b.id === params.id) ?? null);
+      return;
+    }
+    fetchBars().then((bars) => setBar(bars.find((b) => b.id === params.id) ?? null));
+  }, [params.id]);
+
+  const stats = useBarStats(bar);
+  const reviews = useReviews(bar?.id ?? null);
+  const checkIn = useCheckIn();
+  const addReview = useAddReview();
   const [nickname] = useNickname();
 
   const [checkInDone, setCheckInDone] = useState(false);
-  const onCheckIn = (gender: Gender) => {
-    addCheckIn(bar.id, gender);
+  const onCheckIn = async (gender: Gender) => {
+    if (!bar) return;
+    await checkIn(bar.id, gender);
     setCheckInDone(true);
     setTimeout(() => setCheckInDone(false), 2500);
   };
@@ -36,12 +46,24 @@ export default function BarDetailPage() {
   const [rating, setRating] = useState(5);
   const [soloFriendly, setSoloFriendly] = useState(true);
   const [reviewText, setReviewText] = useState("");
-  const onSubmitReview = (e: React.FormEvent) => {
+  const onSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewText.trim()) return;
-    addReview(bar.id, nickname, rating, soloFriendly, reviewText.trim());
+    if (!bar || !reviewText.trim()) return;
+    await addReview(bar.id, nickname, rating, soloFriendly, reviewText.trim());
     setReviewText("");
   };
+
+  if (bar === null) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center text-sm text-neutral-400">
+        불러오는 중...
+      </div>
+    );
+  }
+  if (!bar) notFound();
+
+  const maleCount = stats?.maleCount ?? bar.baseMaleCount;
+  const femaleCount = stats?.femaleCount ?? bar.baseFemaleCount;
 
   return (
     <div className="min-h-[100dvh] bg-neutral-950 pb-20 text-white">
@@ -60,14 +82,12 @@ export default function BarDetailPage() {
             <span className={`text-xs ${bar.isOpenNow ? "text-emerald-400" : "text-neutral-500"}`}>
               {bar.isOpenNow ? "영업중" : "영업종료"} · {bar.hours}
             </span>
-            <CongestionBadge level={stats.congestion} />
+            {stats && <CongestionBadge level={stats.congestion} />}
           </div>
           <div className="mt-3">
-            <GenderRatioBar maleCount={stats.maleCount} femaleCount={stats.femaleCount} />
+            <GenderRatioBar maleCount={maleCount} femaleCount={femaleCount} />
           </div>
-          <div className="mt-3 text-xs text-neutral-500">
-            전화 {bar.phone}
-          </div>
+          <div className="mt-3 text-xs text-neutral-500">전화 {bar.phone}</div>
         </section>
 
         <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">

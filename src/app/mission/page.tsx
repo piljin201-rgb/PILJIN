@@ -2,12 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import AdBanner from "@/components/AdBanner";
-import {
-  addPoints,
-  getPointBalance,
-  getPointEntries,
-  useStoreVersion,
-} from "@/lib/store";
+import { useAddPoints, usePointBalance, usePointEntries } from "@/lib/hooks";
 
 const AD_DURATION = 10;
 
@@ -19,9 +14,9 @@ const POINT_TYPE_LABEL: Record<string, string> = {
 };
 
 export default function MissionPage() {
-  useStoreVersion();
-  const balance = getPointBalance();
-  const entries = getPointEntries();
+  const balance = usePointBalance();
+  const entries = usePointEntries();
+  const addPoints = useAddPoints();
 
   const [watching, setWatching] = useState(false);
   const [remaining, setRemaining] = useState(AD_DURATION);

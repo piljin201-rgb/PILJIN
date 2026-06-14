@@ -5,7 +5,8 @@ import MapView from "@/components/MapView";
 import BarCard from "@/components/BarCard";
 import FilterBar, { FilterKey } from "@/components/FilterBar";
 import { mockBars } from "@/lib/mockData";
-import { getBarStats, useStoreVersion } from "@/lib/store";
+import { useBars, useBarStatsMap } from "@/lib/hooks";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { Bar } from "@/lib/types";
 
 const SEOUL_CENTER = { lat: 37.5326, lng: 126.99 };
@@ -15,7 +16,10 @@ function distanceFromCenter(bar: Bar) {
 }
 
 export default function MapPage() {
-  useStoreVersion();
+  const { bars: dbBars, loading } = useBars();
+  const bars = isSupabaseConfigured ? dbBars : mockBars;
+  const statsMap = useBarStatsMap(bars);
+
   const [selectedBar, setSelectedBar] = useState<Bar | null>(null);
   const [activeFilters, setActiveFilters] = useState<Set<FilterKey>>(new Set());
 
@@ -32,23 +36,24 @@ export default function MapPage() {
   };
 
   const visibleBars = useMemo(() => {
-    let bars = mockBars.map((bar) => ({ bar, stats: getBarStats(bar.id) }));
-
+    let filtered = [...bars];
     if (activeFilters.has("femaleRatio")) {
-      bars = bars.filter(({ stats }) => stats.femaleCount > stats.maleCount);
+      filtered = filtered.filter((b) => {
+        const s = statsMap[b.id];
+        return s ? s.femaleCount > s.maleCount : b.baseFemaleCount > b.baseMaleCount;
+      });
     }
     if (activeFilters.has("lowCongestion")) {
-      bars = bars.filter(({ stats }) => stats.congestion !== "혼잡");
+      filtered = filtered.filter((b) => statsMap[b.id]?.congestion !== "혼잡");
     }
     if (activeFilters.has("openNow")) {
-      bars = bars.filter(({ bar }) => bar.isOpenNow);
+      filtered = filtered.filter((b) => b.isOpenNow);
     }
     if (activeFilters.has("distance")) {
-      bars = bars.sort((a, b) => distanceFromCenter(a.bar) - distanceFromCenter(b.bar));
+      filtered = filtered.sort((a, b) => distanceFromCenter(a) - distanceFromCenter(b));
     }
-
-    return bars.map(({ bar }) => bar);
-  }, [activeFilters]);
+    return filtered;
+  }, [bars, statsMap, activeFilters]);
 
   return (
     <div className="flex h-[100dvh] flex-col bg-neutral-950">
@@ -60,14 +65,26 @@ export default function MapPage() {
       <FilterBar active={activeFilters} onToggle={toggleFilter} />
 
       <main className="relative flex-1 overflow-hidden">
-        <MapView
-          bars={visibleBars}
-          selectedBarId={selectedBar?.id ?? null}
-          onSelectBar={setSelectedBar}
-        />
+        {isSupabaseConfigured && loading ? (
+          <div className="flex h-full items-center justify-center text-sm text-neutral-400">
+            불러오는 중...
+          </div>
+        ) : (
+          <MapView
+            bars={visibleBars}
+            selectedBarId={selectedBar?.id ?? null}
+            onSelectBar={setSelectedBar}
+          />
+        )}
       </main>
 
-      {selectedBar && <BarCard bar={selectedBar} onClose={() => setSelectedBar(null)} />}
+      {selectedBar && (
+        <BarCard
+          bar={selectedBar}
+          stats={statsMap[selectedBar.id] ?? null}
+          onClose={() => setSelectedBar(null)}
+        />
+      )}
     </div>
   );
 }

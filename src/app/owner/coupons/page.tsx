@@ -3,21 +3,27 @@
 import Link from "next/link";
 import { useState } from "react";
 import { mockBars } from "@/lib/mockData";
-import { deleteCoupon, getCoupons, issueCoupon, useStoreVersion } from "@/lib/store";
+import { useBars, useCoupons, useDeleteCoupon, useIssueCoupon } from "@/lib/hooks";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
 export default function OwnerCouponsPage() {
-  useStoreVersion();
-  const [barId, setBarId] = useState(mockBars[0].id);
+  const { bars: dbBars } = useBars();
+  const bars = isSupabaseConfigured ? dbBars : mockBars;
+
+  const [barId, setBarId] = useState<string>("");
+  const effectiveBarId = barId || bars[0]?.id || "";
+  const coupons = useCoupons(effectiveBarId || undefined);
+  const issueCoupon = useIssueCoupon();
+  const deleteCoupon = useDeleteCoupon();
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [pointCost, setPointCost] = useState(500);
 
-  const coupons = getCoupons(barId);
-
-  const onIssue = (e: React.FormEvent) => {
+  const onIssue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
-    issueCoupon(barId, title.trim(), description.trim(), Math.max(0, pointCost));
+    if (!title.trim() || !effectiveBarId) return;
+    await issueCoupon(effectiveBarId, title.trim(), description.trim(), Math.max(0, pointCost));
     setTitle("");
     setDescription("");
     setPointCost(500);
@@ -34,11 +40,11 @@ export default function OwnerCouponsPage() {
         <section className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4">
           <p className="mb-2 text-xs text-neutral-400">대상 바</p>
           <select
-            value={barId}
+            value={effectiveBarId}
             onChange={(e) => setBarId(e.target.value)}
             className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm focus:border-amber-400 focus:outline-none"
           >
-            {mockBars.map((b) => (
+            {bars.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
               </option>
